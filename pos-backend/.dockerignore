@@ -1,0 +1,39 @@
+# Git
+.git
+.gitignore
+
+# Maven
+target/
+!target/*.jar
+.mvn/wrapper/maven-wrapper.jar
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+logs/
+*.log
+
+# Environment (se copian via docker-compose/env_file)
+.env
+.env.*
+
+# Tests
+target/surefire-reports/
+target/failsafe-reports/
+target/site/
+
+# Docs
+README.md
+*.md
+
+# Docker
+Dockerfile
+docker-compose*.yml
+.docker/

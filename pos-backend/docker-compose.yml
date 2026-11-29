@@ -1,0 +1,60 @@
+version: "3.8"
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: pos-db
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:rootpass}
+      MYSQL_DATABASE: ${DB_NAME:pos_figuras}
+      MYSQL_USER: ${DB_USER:pos_app}
+      MYSQL_PASSWORD: ${DB_PASSWORD:Duocuc12345.}
+    ports:
+      - "3306:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+    networks:
+      - pos-network
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD:rootpass}" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pos-backend
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+      - DB_URL=jdbc:mysql://db:3306/${DB_NAME:pos_figuras}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Santiago
+      - DB_USER=${DB_USER:pos_app}
+      - DB_PASSWORD=${DB_PASSWORD:Duocuc12345.}
+      - JWT_SECRET=${JWT_SECRET}
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS}
+      - SERVER_PORT=${SERVER_PORT:8081}
+      - LOG_LEVEL_APP=${LOG_LEVEL_APP:INFO}
+    ports:
+      - "${SERVER_PORT:8081}:${SERVER_PORT:8081}"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - pos-network
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+        reservations:
+          memory: 512M
+
+networks:
+  pos-network:
+    driver: bridge
+
+volumes:
+  db_data:
+    driver: local
