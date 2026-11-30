@@ -11,6 +11,8 @@ COPY .mvn .mvn
 COPY mvnw .
 COPY mvnw.cmd .
 
+RUN chmod +x mvnw
+
 # Descargar dependencias (cache layer)
 RUN ./mvnw dependency:go-offline -B
 

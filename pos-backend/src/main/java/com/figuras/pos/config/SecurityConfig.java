@@ -58,17 +58,17 @@ public class SecurityConfig {
                 .sessionManagement(sess -> sess.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/auth/**").permitAll()
-                        .requestMatchers("/categorias").permitAll()        // ← Sin /api
-                        .requestMatchers("/productos/public/**").permitAll() // ← Sin /api
+                        .requestMatchers("/categorias").permitAll()
+                        .requestMatchers("/productos/public/**").permitAll()
                         .requestMatchers("/api-docs/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html")
                         .permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/actuator/info").permitAll()
-                        .requestMatchers("/usuarios/**").hasRole("ADMINISTRADOR")    // ← Sin /api
+                        .requestMatchers("/usuarios/**").hasRole("ADMINISTRADOR")
                         .requestMatchers("/auditoria/**").hasRole("ADMINISTRADOR")
-                        .requestMatchers("/pos/**").hasAnyRole("ADMINISTRADOR", "VENDEDOR") // ← Sin /api
-                        .requestMatchers("/ventas/**").hasAnyRole("ADMINISTRADOR", "VENDEDOR") // ← Sin /api
-                        .requestMatchers("/productos/**").hasAnyRole("ADMINISTRADOR", "VENDEDOR") // ← Sin /api
+                        .requestMatchers("/pos/**").hasAnyRole("ADMINISTRADOR", "VENDEDOR")
+                        .requestMatchers("/ventas/**").hasAnyRole("ADMINISTRADOR", "VENDEDOR")
+                        .requestMatchers("/productos/**").hasAnyRole("ADMINISTRADOR", "VENDEDOR")
                         .anyRequest().authenticated())
                 .authenticationProvider(authenticationProvider())
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
