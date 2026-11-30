@@ -17,7 +17,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/auth")  // ← IMPORTANTE: sin /api
+@RequestMapping("/auth")  // Sin /api para coincidir con SecurityConfig
 @RequiredArgsConstructor
 public class AuthController {
 
@@ -50,6 +50,7 @@ public class AuthController {
 
     @PostMapping("/register")
     public ResponseEntity<ApiResponseDTO<JwtResponse>> register(@Valid @RequestBody RegisterRequest request) {
+        // 🔒 El servicio usa UsuarioMapper.toEntity que fuerza rol CLIENTE
         usuarioService.registrar(request);
 
         Authentication authentication = authenticationManager.authenticate(
@@ -78,9 +79,9 @@ public class AuthController {
         String refreshToken = authHeader.substring(7);
         String username = jwtUtil.extractUsername(refreshToken);
 
-        if (jwtUtil.validateToken(refreshToken, 
+        if (jwtUtil.validateToken(refreshToken,
                 new org.springframework.security.core.userdetails.User(username, "", java.util.List.of()))) {
-            
+
             var userDetails = usuarioService.obtenerEntidadPorCorreo(username);
             String newToken = jwtUtil.generateToken(new CustomUserDetails(userDetails));
             String newRefreshToken = jwtUtil.generateRefreshToken(new CustomUserDetails(userDetails));

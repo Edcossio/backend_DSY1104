@@ -18,5 +18,10 @@ public class CobroRequest {
     @NotEmpty(message = "Debe haber al menos un item en la venta")
     private List<ItemVentaRequest> items;
 
+    // 💰 descuentoPorcentaje como ENTERO (ej: 10 = 10%, 20 = 20%)
+    // Coincide con frontend: CartContext usa 0, 10, 15, 20 (no 0.10, 0.20)
+    @Min(value = 0, message = "El descuento no puede ser negativo")
+    @Max(value = 100, message = "El descuento no puede superar 100%")
+    @Builder.Default
     private Integer descuentoPorcentaje = 0;
 }

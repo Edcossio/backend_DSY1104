@@ -10,7 +10,30 @@ import org.springframework.stereotype.Component;
 @Component
 public class UsuarioMapper {
 
+    /**
+     * Para registro público (/auth/register): SIEMPRE fuerza rol CLIENTE por seguridad.
+     * No se permite que el cliente envíe rol en el JSON.
+     */
     public Usuario toEntity(RegisterRequest request, String encodedPassword) {
+        return Usuario.builder()
+                .run(request.getRun().toUpperCase().trim())
+                .nombre(request.getNombre().trim())
+                .correo(request.getCorreo().toLowerCase().trim())
+                .password(encodedPassword)
+                .rol(RolNombre.CLIENTE) // 🔒 SEGURIDAD: Forzar siempre CLIENTE en registro público
+                .direccion(request.getDireccion())
+                .region(request.getRegion())
+                .comuna(request.getComuna())
+                .telefono(request.getTelefono())
+                .activo(true)
+                .build();
+    }
+
+    /**
+     * Para creación por ADMIN (/api/usuarios): respeta el rol enviado en el request.
+     * Este endpoint ya está protegido con @PreAuthorize("hasRole('ADMINISTRADOR')")
+     */
+    public Usuario toEntityForAdmin(RegisterRequest request, String encodedPassword) {
         return Usuario.builder()
                 .run(request.getRun().toUpperCase().trim())
                 .nombre(request.getNombre().trim())

@@ -26,9 +26,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/ventas")
+@RequestMapping("/ventas")  // ← Sin /api
 @RequiredArgsConstructor
-@Tag(name = "Ventas & Reportes", description = "Listado, filtrado y resúmenes de ventas (solo ADMINISTRADOR)")
+@Tag(name = "Ventas & Reportes", description = "Listado, filtrado y resúmenes de ventas (ADMINISTRADOR)")
 @SecurityRequirement(name = "bearerAuth")
 public class VentaController {
 
@@ -42,16 +42,17 @@ public class VentaController {
         @ApiResponse(responseCode = "403", description = "Solo ADMINISTRADOR")
     })
     public ResponseEntity<ApiResponseDTO<Page<VentaResponse>>> listar(
-            @Parameter(description = "Fecha desde (ISO 8601)", example = "2024-01-01T00:00:00") 
+            @Parameter(description = "Fecha desde (ISO 8601)", example = "2024-01-01T00:00:00")
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime desde,
-            @Parameter(description = "Fecha hasta (ISO 8601)", example = "2024-12-31T23:59:59") 
+            @Parameter(description = "Fecha hasta (ISO 8601)", example = "2024-12-31T23:59:59")
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime hasta,
-            @Parameter(description = "Número de página (0-based)", example = "0") 
+            @Parameter(description = "Número de página (0-based)", example = "0")
             @RequestParam(defaultValue = "0") int page,
-            @Parameter(description = "Tamaño de página", example = "20") 
+            @Parameter(description = "Tamaño de página", example = "20")
             @RequestParam(defaultValue = "20") int size
     ) {
         Pageable pageable = PageRequest.of(page, size, Sort.by("fechaHora").descending());
+        // TODO: Implementar filtro por fecha en repository
         return ResponseEntity.ok(ApiResponseDTO.<Page<VentaResponse>>ok("Ventas", Page.empty()));
     }
 
@@ -63,7 +64,7 @@ public class VentaController {
         @ApiResponse(responseCode = "403", description = "Solo ADMINISTRADOR")
     })
     public ResponseEntity<ApiResponseDTO<List<VentaResponse>>> porTurno(
-            @Parameter(description = "ID del turno", example = "1") 
+            @Parameter(description = "ID del turno", example = "1")
             @PathVariable Long turnoId
     ) {
         List<VentaResponse> ventas = ventaService.listarVentasPorTurno(turnoId);
@@ -78,7 +79,7 @@ public class VentaController {
         @ApiResponse(responseCode = "403", description = "Solo ADMINISTRADOR")
     })
     public ResponseEntity<ApiResponseDTO<ResumenTurnoDTO>> resumenTurno(
-            @Parameter(description = "ID del turno", example = "1") 
+            @Parameter(description = "ID del turno", example = "1")
             @PathVariable Long turnoId
     ) {
         List<VentaResponse> emitidas = ventaService.listarVentasPorTurno(turnoId);

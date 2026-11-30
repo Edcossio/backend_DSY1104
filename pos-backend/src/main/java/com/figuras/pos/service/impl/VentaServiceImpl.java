@@ -3,6 +3,7 @@ package com.figuras.pos.service.impl;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +26,7 @@ import com.figuras.pos.mapper.VentaMapper;
 import com.figuras.pos.repository.TurnoRepository;
 import com.figuras.pos.repository.VentaRepository;
 import com.figuras.pos.service.ProductoService;
+import com.figuras.pos.service.UsuarioService;
 import com.figuras.pos.service.VentaService;
 
 import lombok.RequiredArgsConstructor;
@@ -39,6 +41,7 @@ public class VentaServiceImpl implements VentaService {
     private final VentaRepository ventaRepository;
     private final TurnoRepository turnoRepository;
     private final ProductoService productoService;
+    private final UsuarioService usuarioService;
     private final VentaMapper ventaMapper;
 
     @Override
@@ -62,8 +65,12 @@ public class VentaServiceImpl implements VentaService {
 
         BigDecimal totalEsperado = subtotalCalculado.subtract(descuentoMonto);
 
-        if (totalEsperado.compareTo(request.getTotalVenta()) != 0) {
-            throw new BusinessException("El total de la venta (" + request.getTotalVenta()
+        // Redondear a entero para CLP (sin centavos)
+        totalEsperado = totalEsperado.setScale(0, BigDecimal.ROUND_HALF_UP);
+        BigDecimal totalVentaRedondeado = request.getTotalVenta().setScale(0, BigDecimal.ROUND_HALF_UP);
+
+        if (totalEsperado.compareTo(totalVentaRedondeado) != 0) {
+            throw new BusinessException("El total de la venta (" + totalVentaRedondeado
                     + ") no coincide con la suma de items (" + totalEsperado + ")");
         }
 
@@ -98,7 +105,6 @@ public class VentaServiceImpl implements VentaService {
         // Crear DetalleVenta para cada item
         List<DetalleVenta> detalles = request.getItems().stream()
                 .map(itemReq -> {
-                    // Obtener nombre del producto para el detalle
                     Producto producto = productoService.obtenerEntidadPorId(itemReq.getProductoId());
                     return DetalleVenta.builder()
                             .venta(venta)
@@ -107,7 +113,7 @@ public class VentaServiceImpl implements VentaService {
                             .precioUnitario(itemReq.getPrecioUnitario())
                             .cantidad(itemReq.getCantidad())
                             .subtotal(itemReq.getPrecioUnitario().multiply(BigDecimal.valueOf(itemReq.getCantidad())))
-                            .stockMomentoVenta(producto.getStock() + itemReq.getCantidad()) // stock antes de descontar
+                            .stockMomentoVenta(producto.getStock() + itemReq.getCantidad())
                             .build();
                 })
                 .toList();
@@ -206,5 +212,41 @@ public class VentaServiceImpl implements VentaService {
     public Venta obtenerEntidadPorFolio(String folio) {
         return ventaRepository.findByFolio(folio)
                 .orElseThrow(() -> new ResourceNotFoundException("Venta no encontrada: " + folio));
+    }
+
+    // 🔒 Validar clave de supervisor (debe ser un ADMINISTRADOR)
+    @Override
+    @Transactional(readOnly = true)
+    public boolean validarClaveSupervisor(String passwordPlano) {
+        return usuarioService.validarClaveSupervisor(passwordPlano);
+    }
+
+    // 🔒 Obtener correo del supervisor para auditoría
+    @Override
+    @Transactional(readOnly = true)
+    public String obtenerCorreoSupervisor(String passwordPlano) {
+        return usuarioService.obtenerCorreoSupervisor(passwordPlano);
+    }
+
+    // 💰 Calcular efectivo esperado en caja para arqueo correcto
+    // Suma pagos EFECTIVO de ventas EMITIDA - vueltos entregados
+    @Override
+    @Transactional(readOnly = true)
+    public BigDecimal calcularEfectivoEsperadoTurno(Long turnoId) {
+        List<Venta> ventasEmitidas = ventaRepository.findByTurnoIdAndEstado(turnoId, EstadoVenta.EMITIDA);
+
+        BigDecimal totalEfectivoRecibido = ventasEmitidas.stream()
+                .flatMap(v -> v.getPagos().stream())
+                .filter(p -> p.getMetodo() == MetodoPago.EFECTIVO)
+                .map(Pago::getMonto)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal totalVueltos = ventasEmitidas.stream()
+                .map(Venta::getVuelto)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        // Efectivo neto en caja = efectivo recibido - vueltos entregados
+        BigDecimal efectivoNeto = totalEfectivoRecibido.subtract(totalVueltos);
+        return efectivoNeto.max(BigDecimal.ZERO);
     }
 }

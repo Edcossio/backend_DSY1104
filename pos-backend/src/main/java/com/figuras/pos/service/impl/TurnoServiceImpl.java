@@ -9,6 +9,7 @@ import com.figuras.pos.exception.BusinessException;
 import com.figuras.pos.mapper.TurnoMapper;
 import com.figuras.pos.repository.TurnoRepository;
 import com.figuras.pos.service.TurnoService;
+import com.figuras.pos.service.VentaService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -25,6 +26,7 @@ public class TurnoServiceImpl implements TurnoService {
 
     private final TurnoRepository turnoRepository;
     private final TurnoMapper turnoMapper;
+    private final VentaService ventaService; // Inyectar VentaService para cálculo correcto
 
     @Override
     public TurnoResponse abrirTurno(AperturaTurnoRequest request, String cajeroCorreo, String cajeroNombre) {
@@ -55,7 +57,14 @@ public class TurnoServiceImpl implements TurnoService {
         }
 
         BigDecimal montoDeclarado = request.getMontoDeclarado();
-        BigDecimal diferencia = montoDeclarado.subtract(turno.getMontoInicial());
+
+        // 💰 CÁLCULO CORRECTO DE ARQUEO:
+        // Efectivo esperado = montoInicial + (efectivo neto recibido en ventas del turno)
+        // Efectivo neto = pagos EFECTIVO de ventas EMITIDA - vueltos entregados
+        BigDecimal efectivoEsperadoVentas = ventaService.calcularEfectivoEsperadoTurno(turno.getId());
+        BigDecimal efectivoTotalEsperado = turno.getMontoInicial().add(efectivoEsperadoVentas);
+
+        BigDecimal diferencia = montoDeclarado.subtract(efectivoTotalEsperado);
 
         turno.setEstado(EstadoTurno.CERRADO);
         turno.setFechaCierre(LocalDateTime.now());
@@ -64,7 +73,10 @@ public class TurnoServiceImpl implements TurnoService {
         turno.setObservacionesCierre(request.getObservaciones());
 
         Turno guardado = turnoRepository.save(turno);
-        log.info("Turno cerrado: {} por {}, diferencia: {}", guardado.getCodigoTurno(), cajeroCorreo, diferencia);
+        log.info("Turno cerrado: {} por {}, montoInicial: {}, efectivoVentas: {}, esperado: {}, declarado: {}, diferencia: {}",
+                guardado.getCodigoTurno(), cajeroCorreo,
+                turno.getMontoInicial(), efectivoEsperadoVentas, efectivoTotalEsperado,
+                montoDeclarado, diferencia);
         return turnoMapper.toResponse(guardado);
     }
 

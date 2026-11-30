@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/categorias")
+@RequestMapping("/categorias")  // ← Sin /api
 @RequiredArgsConstructor
 @Tag(name = "Categorías", description = "Listado de categorías de figuras coleccionables (público)")
 public class CategoriaController {
@@ -27,7 +27,7 @@ public class CategoriaController {
     })
     public ResponseEntity<ApiResponseDTO<List<String>>> listar() {
         List<String> categorias = List.of(
-                "Pokemon", "Anime", "Vocaloid", "Hunter x Hunter", 
+                "Pokemon", "Anime", "Vocaloid", "Hunter x Hunter",
                 "Naruto", "One Piece", "Dragon Ball", "Jujutsu Kaisen",
                 "Re:Zero", "Spy x Family", "Chainsaw Man", "Otros"
         );

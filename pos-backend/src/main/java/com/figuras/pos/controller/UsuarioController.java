@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/usuarios")
+@RequestMapping("/usuarios")  // ← Sin /api
 @RequiredArgsConstructor
 @Tag(name = "Usuarios", description = "Gestión de usuarios y roles (solo ADMINISTRADOR)")
 @SecurityRequirement(name = "bearerAuth")
@@ -33,7 +33,7 @@ public class UsuarioController {
 
     @PostMapping
     @PreAuthorize("hasRole('ADMINISTRADOR')")
-    @Operation(summary = "Crear usuario", description = "Registra nuevo usuario con rol asignado")
+    @Operation(summary = "Crear usuario", description = "Registra nuevo usuario con rol asignado (ADMIN/VENDEDOR/CLIENTE)")
     @ApiResponses({
         @ApiResponse(responseCode = "201", description = "Usuario creado"),
         @ApiResponse(responseCode = "400", description = "Datos inválidos (RUN, email, password)"),
@@ -43,7 +43,8 @@ public class UsuarioController {
     public ResponseEntity<ApiResponseDTO<UsuarioResponse>> crear(
             @Valid @RequestBody RegisterRequest request
     ) {
-        return ResponseEntity.status(201).body(ApiResponseDTO.created("Usuario creado", usuarioService.registrar(request)));
+        // 🔒 Usa toEntityForAdmin que respeta el rol enviado (endpoint protegido)
+        return ResponseEntity.status(201).body(ApiResponseDTO.created("Usuario creado", usuarioService.registrarAdmin(request)));
     }
 
     @PutMapping("/{id}")
@@ -55,8 +56,8 @@ public class UsuarioController {
         @ApiResponse(responseCode = "403", description = "Solo ADMINISTRADOR")
     })
     public ResponseEntity<ApiResponseDTO<UsuarioResponse>> actualizar(
-            @Parameter(description = "ID del usuario", example = "1") 
-            @PathVariable Long id, 
+            @Parameter(description = "ID del usuario", example = "1")
+            @PathVariable Long id,
             @Valid @RequestBody UsuarioRequest request
     ) {
         return ResponseEntity.ok(ApiResponseDTO.<UsuarioResponse>ok("Usuario actualizado", usuarioService.actualizar(id, request)));
@@ -72,7 +73,7 @@ public class UsuarioController {
         @ApiResponse(responseCode = "400", description = "No puedes eliminar tu propia cuenta activa")
     })
     public ResponseEntity<ApiResponseDTO<Void>> eliminar(
-            @Parameter(description = "ID del usuario", example = "1") 
+            @Parameter(description = "ID del usuario", example = "1")
             @PathVariable Long id
     ) {
         usuarioService.eliminar(id);
@@ -94,7 +95,7 @@ public class UsuarioController {
         @ApiResponse(responseCode = "400", description = "Rol inválido")
     })
     public ResponseEntity<ApiResponseDTO<List<UsuarioResponse>>> listarPorRol(
-            @Parameter(description = "Rol a filtrar", example = "VENDEDOR", schema = @Schema(allowableValues = {"ADMINISTRADOR", "VENDEDOR", "CLIENTE"})) 
+            @Parameter(description = "Rol a filtrar", example = "VENDEDOR", schema = @Schema(allowableValues = {"ADMINISTRADOR", "VENDEDOR", "CLIENTE"}))
             @PathVariable String rol
     ) {
         return ResponseEntity.ok(ApiResponseDTO.<List<UsuarioResponse>>ok("Usuarios", usuarioService.listarPorRol(RolNombre.valueOf(rol.toUpperCase()))));
@@ -108,7 +109,7 @@ public class UsuarioController {
         @ApiResponse(responseCode = "404", description = "Usuario no encontrado")
     })
     public ResponseEntity<ApiResponseDTO<UsuarioResponse>> obtener(
-            @Parameter(description = "ID del usuario", example = "1") 
+            @Parameter(description = "ID del usuario", example = "1")
             @PathVariable Long id
     ) {
         return ResponseEntity.ok(ApiResponseDTO.<UsuarioResponse>ok("Usuario", usuarioService.obtenerPorId(id)));

@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -56,10 +57,49 @@ public class UsuarioServiceImpl implements UsuarioService {
         }
 
         String encodedPassword = passwordEncoder.encode(request.getPassword());
+        // 🔒 Para registro público: SIEMPRE fuerza CLIENTE (via UsuarioMapper.toEntity)
         Usuario usuario = usuarioMapper.toEntity(request, encodedPassword);
         Usuario guardado = usuarioRepository.save(usuario);
 
-        log.info("Usuario registrado: {} ({})", guardado.getCorreo(), guardado.getRol());
+        log.info("Usuario registrado (público): {} ({})", guardado.getCorreo(), guardado.getRol());
+        return usuarioMapper.toResponse(guardado);
+    }
+
+    /**
+     * Para uso por ADMIN en POST /usuarios - respeta el rol enviado
+     * Endpoint protegido con @PreAuthorize("hasRole('ADMINISTRADOR')")
+     */
+    @Override
+    public UsuarioResponse registrarAdmin(RegisterRequest request) {
+        // Validar RUN chileno
+        if (!RunValidator.esValido(request.getRun())) {
+            throw new BusinessException("RUN inválido: debe tener entre 7-9 caracteres sin puntos ni guion (ej: 19011022K)");
+        }
+
+        // Validar correo dominios permitidos
+        if (!EmailValidator.esDominioPermitido(request.getCorreo())) {
+            throw new BusinessException("Solo se permiten dominios @duoc.cl, @gmail.com, @shinobi7.cl o @7shinobi.cl");
+        }
+
+        // Validar password
+        if (request.getPassword().length() < 8 || request.getPassword().length() > 32) {
+            throw new BusinessException("La contraseña debe tener entre 8 y 32 caracteres");
+        }
+
+        // Verificar duplicados
+        if (usuarioRepository.existsByRun(request.getRun().toUpperCase().trim())) {
+            throw new BusinessException("El RUN ya está registrado");
+        }
+        if (usuarioRepository.existsByCorreoIgnoreCase(request.getCorreo())) {
+            throw new BusinessException("El correo ya está registrado");
+        }
+
+        String encodedPassword = passwordEncoder.encode(request.getPassword());
+        // 🔓 Para admin: usa toEntityForAdmin que respeta el rol
+        Usuario usuario = usuarioMapper.toEntityForAdmin(request, encodedPassword);
+        Usuario guardado = usuarioRepository.save(usuario);
+
+        log.info("Usuario creado por ADMIN: {} ({})", guardado.getCorreo(), guardado.getRol());
         return usuarioMapper.toResponse(guardado);
     }
 
@@ -147,6 +187,7 @@ public class UsuarioServiceImpl implements UsuarioService {
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con ID: " + id));
     }
 
+    // Método original: valida correo + password
     @Override
     @Transactional(readOnly = true)
     public boolean validarClaveSupervisor(String correo, String passwordPlano) {
@@ -155,5 +196,25 @@ public class UsuarioServiceImpl implements UsuarioService {
             return false;
         }
         return passwordEncoder.matches(passwordPlano, usuario.getPassword());
+    }
+
+    // 🔒 Nuevo: busca cualquier ADMINISTRADOR que coincida con la password
+    @Override
+    @Transactional(readOnly = true)
+    public boolean validarClaveSupervisor(String passwordPlano) {
+        List<Usuario> admins = usuarioRepository.findByRolAndActivoTrue(RolNombre.ADMINISTRADOR);
+        return admins.stream()
+                .anyMatch(admin -> passwordEncoder.matches(passwordPlano, admin.getPassword()));
+    }
+
+    // 🔒 Nuevo: retorna el correo del ADMINISTRADOR que coincide con la password
+    @Override
+    @Transactional(readOnly = true)
+    public String obtenerCorreoSupervisor(String passwordPlano) {
+        List<Usuario> admins = usuarioRepository.findByRolAndActivoTrue(RolNombre.ADMINISTRADOR);
+        Optional<Usuario> supervisor = admins.stream()
+                .filter(admin -> passwordEncoder.matches(passwordPlano, admin.getPassword()))
+                .findFirst();
+        return supervisor.map(Usuario::getCorreo).orElse("admin@sistema.cl");
     }
 }

@@ -18,4 +18,11 @@ public interface VentaService {
     List<VentaResponse> listarVentasPorTurno(Long turnoId);
     List<VentaResponse> listarVentasAnuladasPorTurno(Long turnoId);
     Venta obtenerEntidadPorFolio(String folio);
+
+    // 🔒 Nuevos métodos para anulación con supervisor
+    boolean validarClaveSupervisor(String passwordPlano);
+    String obtenerCorreoSupervisor(String passwordPlano);
+
+    // 💰 Nuevo método para cálculo correcto de arqueo
+    BigDecimal calcularEfectivoEsperadoTurno(Long turnoId);
 }

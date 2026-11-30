@@ -3,6 +3,7 @@ package com.figuras.pos.controller;
 import com.figuras.pos.dto.request.AperturaTurnoRequest;
 import com.figuras.pos.dto.request.CierreTurnoRequest;
 import com.figuras.pos.dto.request.CobroRequest;
+import com.figuras.pos.dto.request.AnulacionRequest;
 import com.figuras.pos.dto.response.ApiResponseDTO;
 import com.figuras.pos.dto.response.TurnoResponse;
 import com.figuras.pos.dto.response.VentaResponse;
@@ -21,7 +22,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/pos") // ← IMPORTANTE: /pos
+@RequestMapping("/pos") // Sin /api para coincidir con SecurityConfig
 @RequiredArgsConstructor
 public class PosController {
 
@@ -48,7 +49,7 @@ public class PosController {
         return ResponseEntity.ok(ApiResponseDTO.ok("Turno cerrado", response));
     }
 
-    @GetMapping("/turno/activo") // ← /pos/turno/activo
+    @GetMapping("/turno/activo")
     @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'VENDEDOR')")
     public ResponseEntity<ApiResponseDTO<TurnoResponse>> turnoActivo() {
         TurnoResponse response = turnoService.obtenerTurnoActivo();
@@ -87,14 +88,32 @@ public class PosController {
         return ResponseEntity.ok(ApiResponseDTO.ok("Boleta", response));
     }
 
+    /**
+     * Anular venta - Permite VENDEDOR con validación de supervisor (clave de ADMINISTRADOR)
+     * Body JSON: { "folio": "BOL-123", "claveSupervisor": "passwordAdmin", "motivo": "Error en cobro" }
+     */
     @PostMapping("/venta/anular")
-    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'VENDEDOR')")
     public ResponseEntity<ApiResponseDTO<VentaResponse>> anularVenta(
-            @RequestParam String folio,
-            @RequestParam String claveSupervisor,
-            @RequestParam(required = false) String motivo) {
-        VentaResponse response = ventaService.anularVenta(folio, "admin@sistema.cl",
-                motivo != null ? motivo : "Anulación por supervisor");
+            @Valid @RequestBody AnulacionRequest request,
+            Authentication authentication) {
+
+        CustomUserDetails user = (CustomUserDetails) authentication.getPrincipal();
+
+        // Validar clave de supervisor (debe ser un ADMINISTRADOR)
+        boolean claveValida = ventaService.validarClaveSupervisor(request.getClaveSupervisor());
+        if (!claveValida) {
+            return ResponseEntity.status(403).body(ApiResponseDTO.error("Clave de supervisor inválida", 403));
+        }
+
+        // Obtener correo del supervisor para auditoría
+        String supervisorCorreo = ventaService.obtenerCorreoSupervisor(request.getClaveSupervisor());
+
+        VentaResponse response = ventaService.anularVenta(
+                request.getFolio(),
+                supervisorCorreo,
+                request.getMotivo() != null ? request.getMotivo() : "Anulación por supervisor"
+        );
         return ResponseEntity.ok(ApiResponseDTO.ok("Venta anulada", response));
     }
 }
